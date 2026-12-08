@@ -16,8 +16,9 @@ covers.
   Values the encryption policy selects are stored as AES-256-GCM ciphertext
   (`ENC:v1:`), bound to facility, section and key. The data key is wrapped by
   the key backend: with `systemd-creds --user` it can only be unwrapped on
-  this machine by this user; with the `passphrase` backend only with the store
-  passphrase. Backup bundles are encrypted as a whole (every file, plain values
+  this machine by this user; with `tpm2` only by this machine's TPM; with the
+  `passphrase` backend only with the store passphrase. The `machine` backend is
+  weaker, see below. Backup bundles are encrypted as a whole (every file, plain values
   included, and the data key) with a key derived from the backup passphrase
   (scrypt, N=2^17, r=8, p=1).
 
@@ -39,7 +40,16 @@ covers.
 
 ### What it does not protect against
 
-- **Other processes of the same user.** With the default backend any process
+- **A determined attacker with a full copy, when the backend is `machine`.**
+  That backend needs `~/.config/gseal/app.key` and matching hardware
+  identifiers. The store alone does not open, and store plus `app.key` do not
+  open on other hardware. But the identifiers are not secret (some are in
+  system logs on the same disk): someone with a copy of the whole disk can
+  collect them and derive the key. `systemd-creds` on a machine without a TPM
+  has the same limit (its host key is a root-only file on that disk). Use a
+  TPM or full-disk encryption where this matters, and keep `app.key` out of
+  copies of the store and out of reach of AI assistants.
+- **Other processes of the same user.** Except with `passphrase`, any process
   running as you can unwrap the data key, read the child's environment
   (`/proc/<pid>/environ`) or call `with-secrets` itself. Use separate users
   (or machines) for separate trust levels.

@@ -194,7 +194,7 @@ var adminTable = map[ID]string{
 	KindManual:       "manual, kept forever",
 
 	InitExists:   "data key already exists; refusing to overwrite it (values already encrypted would no longer decrypt)",
-	InitDone:     "data key created: %s (bound to this machine and user)",
+	InitDone:     "data key created: %s (key backend: %s)",
 	InitNoBackup: "no backup yet: if this machine breaks, nothing can be recovered. Run with-secrets --backup [<external dir>] now",
 
 	ImportPending: "import file already exists and may hold changes not yet imported: %s",

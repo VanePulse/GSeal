@@ -200,6 +200,18 @@ func checkFac(fac string) error {
 	return nil
 }
 
+// backendNotes says what to know about the weakest automatic backend.
+func (a *Admin) backendNotes(b keys.Backend) {
+	if _, ok := b.(keys.Machine); !ok {
+		return
+	}
+	p, _ := keys.AppKeyFile()
+	a.warn(msg.Text(msg.MachineNote, p))
+	if a.BackendName == "" && keys.TPMDenied() {
+		a.warn(msg.Text(msg.TPMDenied))
+	}
+}
+
 // ---------------------------------------------------------------- --init ----
 
 func (a *Admin) cmdInit() error {
@@ -221,6 +233,10 @@ func (a *Admin) cmdInit() error {
 			return err
 		}
 	}
+	b, err := keys.Resolve(b)
+	if err != nil {
+		return err
+	}
 	if err := a.wrapTo(b, keys.DataKeyName, k, dk, true); err != nil {
 		if errors.Is(err, os.ErrExist) {
 			return msg.Errorf(msg.InitExists)
@@ -230,7 +246,8 @@ func (a *Admin) cmdInit() error {
 	if _, err := a.St.DataKey(); err != nil { // round-trip check
 		return err
 	}
-	a.say(msg.Text(msg.InitDone, dk))
+	a.say(msg.Text(msg.InitDone, dk, b.Name()))
+	a.backendNotes(b)
 	a.warn(msg.Text(msg.InitNoBackup))
 	return nil
 }
@@ -529,6 +546,7 @@ func (a *Admin) cmdRestore(path string) error {
 	}
 	ts := stamp()
 	staging := filepath.Join(a.St.Env, ".restore-"+ts)
+	var used keys.Backend
 	err = func() error {
 		if err := ensureDir(staging); err != nil {
 			return err
@@ -541,14 +559,22 @@ func (a *Admin) cmdRestore(path string) error {
 		if err := faultAt("restore-staging"); err != nil {
 			return err
 		}
-		// The restored keys are wrapped by --backend, else by the backend of
-		// the store being replaced (or the default).
+		// The restored keys are wrapped by --backend, else by the store
+		// passphrase if the store being replaced has one, else by the best
+		// backend here (the replaced store may come from another machine).
 		kb := a.St.KeyBackend()
+		if _, pw := kb.(keys.Passphrase); !pw {
+			kb = a.St.Backend
+		}
 		if a.BackendName != "" {
 			if kb, err = keys.ByName(a.BackendName, a.St.DataKeyFile()); err != nil {
 				return err
 			}
 		}
+		if kb, err = keys.Resolve(kb); err != nil {
+			return err
+		}
+		used = kb
 		var dk []byte
 		if o.p.DataKey != nil {
 			if dk, err = decodeB64(*o.p.DataKey); err != nil {
@@ -600,6 +626,8 @@ func (a *Admin) cmdRestore(path string) error {
 		conf = map[string]any{} // reported by the next --backup
 	}
 	a.say(msg.Text(msg.RestoreRebound, a.autoDir(conf)))
+	a.say(msg.Text(msg.DocBackend, used.Name()))
+	a.backendNotes(used)
 	return nil
 }
 

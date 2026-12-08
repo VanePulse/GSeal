@@ -57,16 +57,7 @@ var (
 func (Passphrase) Name() string { return "passphrase" }
 
 // IsPassphraseFile reports whether file is a passphrase credential.
-func IsPassphraseFile(file string) bool {
-	f, err := os.Open(file)
-	if err != nil {
-		return false
-	}
-	defer f.Close()
-	b := make([]byte, len(pwMagic))
-	n, _ := f.Read(b)
-	return bytes.Equal(b[:n], pwMagic)
-}
+func IsPassphraseFile(file string) bool { return hasMagic(file, pwMagic) }
 
 func pwDerive(pass, salt string, n, r, p int) ([]byte, error) {
 	if n < 2 || n&(n-1) != 0 || r < 1 || p < 1 || p > 16 || 128*int64(n)*int64(r) > 512<<20 {

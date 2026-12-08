@@ -23,6 +23,8 @@ import (
 	"strconv"
 	"strings"
 
+	"golang.org/x/sys/unix"
+
 	"github.com/VanePulse/GSeal/internal/ini"
 	"github.com/VanePulse/GSeal/internal/keys"
 	"github.com/VanePulse/GSeal/internal/msg"
@@ -40,6 +42,9 @@ type Store struct {
 	Env     string
 	Logs    string
 	Backend keys.Backend // for new keys (see KeyBackend)
+
+	// NoRebind: never rewrite key files (doctor changes nothing).
+	NoRebind bool
 
 	dataKey []byte
 }
@@ -201,7 +206,41 @@ func (s *Store) DataKey() ([]byte, error) {
 		return nil, msg.Errorf(msg.DataKeyLength)
 	}
 	s.dataKey = k
+	s.Rebind()
 	return k, nil
+}
+
+// Rebind binds the keys of a store with the machine backend to the hardware
+// as it is now. Best effort: the keys stay usable, and a later command tries
+// again. It takes the management lock without waiting, because replacing a
+// key file during a rotation or restore could bring back an old key; for the
+// same reason it does nothing while an interrupted one is pending.
+func (s *Store) Rebind() {
+	dk := s.DataKeyFile()
+	if s.NoRebind || !keys.IsMachineFile(dk) {
+		return
+	}
+	if _, due, err := keys.MachineStatus(keys.DataKeyName, dk); err != nil || !due {
+		return
+	}
+	f, err := os.OpenFile(filepath.Join(s.Env, ".lock"), os.O_RDWR|os.O_CREATE, 0o600)
+	if err != nil {
+		return
+	}
+	defer f.Close() // drops the lock
+	if unix.Flock(int(f.Fd()), unix.LOCK_EX|unix.LOCK_NB) != nil {
+		return
+	}
+	if _, err := os.Lstat(filepath.Join(s.Env, ".swap-journal.json")); !errors.Is(err, os.ErrNotExist) {
+		return
+	}
+	// The data key last: while it is not rebound, the next command retries.
+	if bk := filepath.Join(s.Env, ".backupkey.cred"); keys.IsMachineFile(bk) {
+		if keys.Rebind(keys.BackupKeyName, bk) != nil {
+			return
+		}
+	}
+	keys.Rebind(keys.DataKeyName, dk)
 }
 
 // ForgetDataKey drops the cached data key (after it was replaced).

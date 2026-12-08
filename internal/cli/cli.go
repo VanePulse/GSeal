@@ -141,7 +141,10 @@ func (a *app) run(args []string) (int, error) {
 			}
 		}
 		ad := &admin.Admin{St: a.st, Cfg: a.cfg, Plain: a.plain, Stdout: a.stdout, Stderr: a.stderr, Where: a.loc.Describe(a.cfg)}
-		return ad.Run(cmd, args[1:]), nil
+		a.st.NoRebind = admin.ReadOnly[cmd]
+		code := ad.Run(cmd, args[1:])
+		a.st.Rebind() // not possible while the command held the lock
+		return code, nil
 	}
 	return a.inject(args)
 }

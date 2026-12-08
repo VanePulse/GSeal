@@ -34,6 +34,8 @@ with a warning); `[backup] dir` is a new, optional setting.
 | e2e port, backend testfile (`gsealtest` builds only) | ✔ | ✔ | ✔ |
 | systemd-creds backend checks (platform `L-sd`) | ✔ required | skipped | ✘ |
 | passphrase backend (M3) | ✔ | ✔ | ✔ |
+| automatic choice, machine backend (M6, fake hardware) | ✔ (skipped where the user may open a TPM) | ✔ | ✔ |
+| tpm2 backend (`TestTPM2`) | only where the user may open `/dev/tpmrm0` | skipped | ✘ |
 | Interop: VaneSecret bundles → Go (golden files) | ✔ | ✔ | ✔ |
 | Interop: Go → VaneSecret (needs `GSEAL_INTEROP_NODE_SRC` and node) | ✔ required | skipped | ✘ |
 | install.sh (M4) | ✔ | ✔ | ✔ |
@@ -87,6 +89,8 @@ build contains neither.
 | M3.C1–C2 | review M3-004: doctor reports config errors by file, line, known field name and kind only; no text from the config (invalid values, unknown names, bad lines) appears in its output |
 | M3.C3–C6 | review M3-004 (round 3): an invalid `[encrypt] keys`, an invalid file-level `@encrypt` and an invalid store version file are FAIL naming the config field / file only, never their text |
 | M3.P0–P7 | passphrase backend on the release build with no systemd-creds on the PATH: init, import, injection (wrong passphrase refused), backup, restore with a new store passphrase, doctor |
+| M6.1–M6.8 | automatic choice without systemd-creds: machine backend, no prompt, no identifier in clear; changed hardware opens while three facts (one distinctive) match and the binding is updated, not by doctor and not while an interrupted operation is pending; a clone is refused |
+| M6.9–M6.12 | the backup key is bound and updated the same way; after a complete hardware change a restore without options works |
 
 ## Assertions
 

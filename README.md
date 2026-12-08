@@ -27,7 +27,7 @@ From a release archive (`gseal-<version>-<os>-<arch>.tar.gz`, checked against
 `SHA256SUMS`):
 
 ```sh
-tar xzf gseal-0.1.0-linux-amd64.tar.gz && cd gseal-0.1.0-linux-amd64
+tar xzf gseal-0.2.0-linux-amd64.tar.gz && cd gseal-0.2.0-linux-amd64
 ./install.sh                          # /usr/local as root, else ~/.local
 ./install.sh --prefix ~/.local --store /srv/secrets
 ```
@@ -61,17 +61,11 @@ never changed (the differences from the template are shown).
 removes the store, the config or any backup, and puts a backed-up
 `<store>/bin` back.
 
-Quick start. The first command depends on the machine:
+Quick start (the same on every machine; `--init` chooses how the data key is
+protected, see [Key backends](#key-backends)):
 
 ```sh
-with-secrets --init                       # Linux with systemd 256 or newer (systemd-creds --user)
-with-secrets --init --backend passphrase  # macOS, or Linux without it: a store passphrase protects the data key
-```
-
-then (with the `passphrase` backend each command that needs the data key asks
-for the store passphrase on the terminal):
-
-```sh
+with-secrets --init
 with-secrets --new redis dev              # template in <store>/env/_import/redis.ini
 $EDITOR ~/.local/share/gseal/env/_import/redis.ini
 with-secrets --import redis               # encrypt and store; the import file is shredded
@@ -254,22 +248,43 @@ rolled back or completed by the next management command.
 
 ## Key backends
 
-The data key (and the backup key) are wrapped by a key backend, chosen with
-`--init --backend <name>` (or `--restore <bundle> --backend <name>`); the
-store remembers it through the credential files themselves.
+The data key (and the backup key) are wrapped by a key backend. `--init` and
+`--restore` try these in order and use the first one that works; none of them
+prompts. Afterwards the credential files themselves tell which one it is
+(`with-secrets doctor` shows it).
 
-| Backend | Binding | Prompts |
+| Backend | Needs | A copy of the files elsewhere |
 |---|---|---|
-| `systemd-creds` (default) | `systemd-creds --user`: this machine and this user (systemd 256 or newer) | none |
-| `passphrase` | a store passphrase (scrypt, AES-256-GCM); for machines without systemd-creds | the store passphrase, on the terminal, once per command that needs the data key |
+| `systemd-creds` | systemd 256 or newer (`systemd-creds --user`) | does not open: bound to this machine and user (a copy of the whole disk can, if the machine has no TPM: the host key is on it) |
+| `tpm2` | a TPM 2.0 this user may open (`/dev/tpmrm0`, usually group `tss`) | does not open, not even with the whole disk |
+| `machine` | hardware identifiers (most servers and VPS; not containers) | does not open just by copying; see below |
+
+The `machine` backend derives its key from a random key file,
+`~/.config/gseal/app.key` (mode 600, created when needed), your uid and the
+hardware: network card address, system disk serial, CPU model, machine model
+and machine id. Three of the five must match, and one of them must be the
+network card or the disk, because the others are equal on clones of a virtual
+machine. When some of them change, the next command that uses the data key
+updates the binding by itself; an identifier that is only unavailable keeps
+its old value. If too much changes at once, or `app.key` is lost, restore a
+backup. Hardware identifiers are not secret: someone with the store, `app.key`
+and the identifiers can derive the key (see [SECURITY.md](SECURITY.md)).
+
+A store passphrase is available on request, for machines where nothing else
+works or where unattended use is not wanted: `--init --backend passphrase` (or
+`--restore <bundle> --backend passphrase`). It is asked for on the terminal
+once per command that needs the data key. `--backend` also accepts the names
+above.
+
+To move a store to a better backend (after a systemd upgrade, say), make a
+backup and restore it: the restore chooses again.
 
 ## Encryption at rest
 
 Secret values are stored as `ENC:v1:<base64url(nonce | ciphertext | tag)>`,
 AES-256-GCM with the facility, section and key as associated data (a
 ciphertext moved to another key does not decrypt). The 32-byte data key is
-wrapped with `systemd-creds --user` (bound to this machine and user) in
-`<store>/env/.datakey.cred`.
+wrapped by the key backend in `<store>/env/.datakey.cred`.
 
 ## Building and testing
 
