@@ -491,16 +491,15 @@ func Test_Install_StoreBinFaults(t *testing.T) {
 	os.WriteFile(cfg, []byte(good), 0o600)
 }
 
-// Review M4-008: the quick start gives a first command for both kinds of
-// machine (each is run on a fake store: M3.P1 for the passphrase backend,
-// e2e_L059 for systemd-creds), and the threat model states that plain-text
+// Review M4-008: the quick start has one first command for every machine (run
+// on fake stores: e2e_L059 for systemd-creds, M6.1 without it), and the threat model states that plain-text
 // values are not protected at rest.
 func Test_Install_Docs(t *testing.T) {
 	c := checker{t}
 	readme := read(filepath.Join("..", "README.md"))
 	sec := read(filepath.Join("..", "SECURITY.md"))
-	c.ok("M4.D1", strings.Contains(readme, "with-secrets --init                       # Linux with systemd 256") &&
-		strings.Contains(readme, "with-secrets --init --backend passphrase  # macOS"), "README quick start: --init for systemd-creds and --init --backend passphrase for macOS / no systemd-creds")
+	c.ok("M4.D1", strings.Contains(readme, "```sh\nwith-secrets --init\nwith-secrets --new redis dev") &&
+		strings.Contains(readme, "--init --backend passphrase"), "README quick start: one --init for every machine; the passphrase backend is documented")
 	c.ok("M4.D2", strings.Contains(sec, "Values the policy leaves in plain text are **not** protected at rest") &&
 		strings.Contains(sec, "Backup bundles are encrypted as a whole"), "SECURITY.md: at-rest protection covers encrypted values and whole bundles, not plain-text values")
 }

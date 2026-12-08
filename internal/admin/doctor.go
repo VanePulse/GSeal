@@ -64,7 +64,8 @@ func readReason(err error) string {
 
 func backupKeyReason(err error) string {
 	switch msg.IDOf(err) {
-	case msg.CredsDecrypt, msg.StorePassWrong, msg.PassCredBad, msg.PassCredName:
+	case msg.CredsDecrypt, msg.StorePassWrong, msg.PassCredBad, msg.PassCredName,
+		msg.CredBad, msg.TPMFailed, msg.AppKeyRead, msg.AppKeyBad, msg.MachineOther:
 		return err.Error() // backend messages hold no secret
 	}
 	return msg.Text(msg.DocBackupKeyBadJSON)
@@ -73,6 +74,36 @@ func backupKeyReason(err error) string {
 func ownedByMe(st os.FileInfo) bool {
 	s, ok := st.Sys().(*syscall.Stat_t)
 	return !ok || int(s.Uid) == os.Getuid()
+}
+
+// doctorMachine: app.key and, per hardware fact, whether it still matches
+// (never its value). A data key that does not open is reported by the caller.
+func (a *Admin) doctorMachine(d *doctor) {
+	if p, err := keys.AppKeyFile(); err == nil {
+		if st, err := os.Stat(p); err == nil && (st.Mode().Perm()&0o077 != 0 || !ownedByMe(st)) {
+			d.warn(msg.DocAppKeyMode, p, octal(st.Mode().Perm()))
+		}
+	}
+	st, due, err := keys.MachineStatus(keys.DataKeyName, a.St.DataKeyFile())
+	if err != nil {
+		return
+	}
+	var parts []string
+	for _, n := range keys.FactNames {
+		id := msg.FactSame
+		switch st[n] {
+		case keys.FactChanged:
+			id = msg.FactChanged
+		case keys.FactMissing:
+			id = msg.FactMissing
+		}
+		parts = append(parts, n+" "+msg.Text(id))
+	}
+	if due {
+		d.warn(msg.DocMachineDue, strings.Join(parts, ", "))
+	} else {
+		d.ok(msg.DocMachine, strings.Join(parts, ", "))
+	}
 }
 
 func (a *Admin) cmdDoctor() (int, error) {
@@ -166,6 +197,9 @@ func (a *Admin) cmdDoctor() (int, error) {
 	// Key backend and data key.
 	kb := a.St.KeyBackend()
 	d.ok(msg.DocBackend, kb.Name())
+	if _, ok := kb.(keys.Machine); ok {
+		a.doctorMachine(d)
+	}
 	if _, isSD := kb.(keys.SystemdCreds); isSD {
 		out, err := exec.Command("systemd-creds", "--version").Output()
 		if err != nil {

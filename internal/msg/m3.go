@@ -124,7 +124,7 @@ const (
 )
 
 var m3Table = map[ID]string{
-	UnknownBackend:     "unknown key backend %s (systemd-creds or passphrase)",
+	UnknownBackend:     "unknown key backend %s (systemd-creds, tpm2, machine or passphrase)",
 	PassCredBad:        "not a valid passphrase credential",
 	PassCredName:       "credential is not for %s",
 	PromptStorePass:    "Enter the store passphrase: ",

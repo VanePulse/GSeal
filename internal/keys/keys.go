@@ -29,7 +29,7 @@ type Backend interface {
 }
 
 // Detect returns the backend that wrote file, judged by its content:
-// a passphrase credential, a testfile credential (test builds only), or
+// a passphrase, TPM or machine credential, a testfile credential (test builds only), or
 // otherwise systemd-creds (also every file written by VaneSecret). A missing
 // file gives fallback.
 func Detect(file string, fallback Backend) Backend {
@@ -39,18 +39,28 @@ func Detect(file string, fallback Backend) Backend {
 	if IsPassphraseFile(file) {
 		return Passphrase{Ref: file}
 	}
+	if hasMagic(file, tpmMagic) {
+		return TPM2{}
+	}
+	if IsMachineFile(file) {
+		return Machine{}
+	}
 	if b, ok := detectTest(file); ok {
 		return b
 	}
 	return SystemdCreds{}
 }
 
-// ByName returns the backend called name (systemd-creds, passphrase); ref is
+// ByName returns the backend called name; ref is
 // the store's data key file (see Passphrase.Ref).
 func ByName(name, ref string) (Backend, error) {
 	switch name {
 	case "systemd-creds":
 		return SystemdCreds{}, nil
+	case "tpm2":
+		return TPM2{}, nil
+	case "machine":
+		return Machine{}, nil
 	case "passphrase":
 		return Passphrase{Ref: ref}, nil
 	}

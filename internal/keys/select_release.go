@@ -2,8 +2,10 @@
 
 package keys
 
-// Default returns the key backend for new keys: systemd-creds.
-func Default() Backend { return SystemdCreds{} }
+// Default returns the key backend for new keys: the best one that works here.
+func Default() Backend { return Auto{} }
+
+func readFacts() Facts { return hardwareFacts() }
 
 func detectTest(string) (Backend, bool) { return nil, false }
 

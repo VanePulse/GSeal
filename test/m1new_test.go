@@ -335,14 +335,14 @@ func TestM1DepsAndStatic(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	allowed := regexp.MustCompile(`^(github\.com/VanePulse/GSeal(/.*)?|golang\.org/x/(crypto|term|sys)(/.*)?)$`)
+	allowed := regexp.MustCompile(`^(github\.com/VanePulse/GSeal(/.*)?|golang\.org/x/(crypto|term|sys)(/.*)?|github\.com/google/go-tpm/.*)$`) // go-tpm: the tpm2 key backend
 	var extra []string
 	for _, l := range strings.Fields(string(out)) {
 		if !allowed.MatchString(l) {
 			extra = append(extra, l)
 		}
 	}
-	c.ok("D.1", len(extra) == 0, "dependencies: only the standard library and golang.org/x/{crypto,term,sys}", extra)
+	c.ok("D.1", len(extra) == 0, "dependencies: only the standard library, golang.org/x/{crypto,term,sys} and go-tpm", extra)
 	mod, _ := os.ReadFile("../go.mod")
 	req := regexp.MustCompile(`(?m)^\s*(require\s+)?([a-z0-9.\-]+\.[a-z]+/\S+)\s+v`).FindAllSubmatch(mod, -1)
 	for _, m := range req {

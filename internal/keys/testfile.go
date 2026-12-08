@@ -10,13 +10,26 @@ import (
 	"github.com/VanePulse/GSeal/internal/msg"
 )
 
-// Default returns the key backend of a test build: systemd-creds, or the
+// Default returns the key backend of a test build: Auto, or the
 // testfile backend when GSEAL_TEST_BACKEND=testfile.
 func Default() Backend {
 	if os.Getenv("GSEAL_TEST_BACKEND") == "testfile" {
 		return TestFile{}
 	}
-	return SystemdCreds{}
+	return Auto{}
+}
+
+// readFacts returns the facts in the JSON file GSEAL_TEST_FACTS, if set, so
+// tests can change the hardware.
+func readFacts() Facts {
+	p := os.Getenv("GSEAL_TEST_FACTS")
+	if p == "" {
+		return hardwareFacts()
+	}
+	f := Facts{}
+	b, _ := os.ReadFile(p)
+	json.Unmarshal(b, &f)
+	return f
 }
 
 // TestFile keeps the secret in a plain mode-600 JSON file, bound only to its

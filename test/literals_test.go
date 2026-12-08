@@ -22,7 +22,10 @@ import (
 
 // allowedLiterals: non-prose literals that contain a space or a capital.
 var allowedLiterals = map[string]string{
-	"decrypt failed": "store.ErrDecrypt sentinel; callers always report msg.DecryptFailed instead",
+	"decrypt failed":  "store.ErrDecrypt sentinel; callers always report msg.DecryptFailed instead",
+	"model name":      "field of /proc/cpuinfo",
+	"CPU implementer": "field of /proc/cpuinfo",
+	"CPU part":        "field of /proc/cpuinfo",
 }
 
 var prose = regexp.MustCompile(`[A-Za-z]{2,}[,:;!?]? +[A-Za-z]{2,}|^[A-Z][a-z]{2,}`)
