@@ -41,6 +41,16 @@ func IsSpace(r rune) bool {
 	return r >= '\u2000' && r <= '\u200A'
 }
 
+// Tag returns the doc tag of a trimmed comment line (`; @desc text` -> desc),
+// read the way Parse reads it; ok is false for any other line.
+func Tag(line string) (name string, ok bool) {
+	t := tagRe.FindStringSubmatch(line)
+	if t == nil {
+		return "", false
+	}
+	return t[1], true
+}
+
 // Trim trims JavaScript white space from both ends.
 func Trim(s string) string { return strings.TrimFunc(s, IsSpace) }
 

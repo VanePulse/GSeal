@@ -200,3 +200,22 @@ func TestStreamChunkInvariantRandom(t *testing.T) {
 		}
 	}
 }
+
+// A secret that reads like the mask is still found (WordsMatch reports the
+// match, not whether the masked text differs).
+func TestWordsMatch(t *testing.T) {
+	pat := Patterns([]string{"***"})
+	if Words("pw is ***", pat, nil) != "pw is ***" {
+		t.Fatal("precondition: masking leaves the text as it was")
+	}
+	if !WordsMatch("pw is ***", pat, nil) || !WordsMatch("pw is ***", pat, pat) || !WordsMatch("x***y", pat, pat) {
+		t.Error("WordsMatch misses a secret equal to the mask")
+	}
+	if WordsMatch("pw is **", pat, nil) || WordsMatch("nothing here", pat, pat) || WordsMatch("anything", nil, nil) {
+		t.Error("WordsMatch reports a secret that is not there")
+	}
+	alpha := Patterns([]string{"alpha"})
+	if WordsMatch("mx-alpha", alpha, nil) || !WordsMatch("token alpha, ok", alpha, nil) || WordsMatch("alpha.", alpha, nil) {
+		t.Error("WordsMatch does not follow the whole-token rule of Words")
+	}
+}

@@ -5,6 +5,7 @@
 //	with-secrets [--store <dir>] --where
 //	with-secrets [--store <dir>] --policy [<facility>]
 //	with-secrets --init | --new | --export | --import | --backup | --restore | --undo-restore | --verify-backup
+//	with-secrets --remove <file>.<node> | --rename <file>.<node> <new> | --desc <file>[.<node>] <text>
 //
 // Variables are named <LOGICAL_NAME>_<KEY>, e.g. redis.uat + PSWD → REDIS_UAT_PSWD.
 // A single argument after `--` is run as a bash script (so $VAR references
@@ -16,7 +17,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"regexp"
 	"strings"
 	"time"
 
@@ -37,7 +37,7 @@ const (
 
 // internalEnv matches the launcher's own variables: never passed to the
 // child, never produced by injection.
-var internalEnv = regexp.MustCompile(`^(WITH_SECRETS_|GSEAL_)`)
+var internalEnv = store.ReservedEnv
 
 // app holds what every command needs.
 type app struct {

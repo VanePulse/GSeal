@@ -27,7 +27,7 @@ From a release archive (`gseal-<version>-<os>-<arch>.tar.gz`, checked against
 `SHA256SUMS`):
 
 ```sh
-tar xzf gseal-0.2.0-linux-amd64.tar.gz && cd gseal-0.2.0-linux-amd64
+tar xzf gseal-0.3.0-linux-amd64.tar.gz && cd gseal-0.3.0-linux-amd64
 ./install.sh                          # /usr/local as root, else ~/.local
 ./install.sh --prefix ~/.local --store /srv/secrets
 ```
@@ -88,7 +88,9 @@ with-secrets doctor
   (also URL-encoded and base64) becomes `***`. Values of non-secret keys
   (`HOST`, `PORT`, `USER`, ... — see `[redact] plain`) stay readable.
 - Every call is appended to `<store>/logs/audit.log` (names, command with
-  secrets masked, exit code; never values).
+  secrets masked, exit code; never values). Runs of `--remove`, `--rename`
+  and `--desc` are recorded too, with fewer fields and one exception: names
+  of existing nodes are written as they are (see "Nodes and descriptions").
 
 ## Documenting credentials
 
@@ -182,6 +184,83 @@ regard to case. Nothing is written unless the whole file validates; the import
 file is overwritten with zeros and deleted afterwards. An import never decrypts
 a stored ciphertext; new values are encrypted by the encryption policy.
 
+### Nodes and descriptions
+
+```sh
+with-secrets --remove redis.dev                # delete node [dev] with its description
+with-secrets --rename redis.dev staging        # redis.dev -> redis.staging (REDIS_STAGING_*)
+with-secrets --desc redis.dev 'Dev instance'   # set / replace the node's @desc
+with-secrets --desc redis $'Redis cache\nKeys:\n  PSWD  password'   # file doc, several lines
+with-secrets --desc redis.dev ''               # remove the node's @desc
+```
+
+`--rename` re-encrypts the node's encrypted values for the new name (a
+ciphertext is bound to file, node and key), so nothing has to be typed
+again; descriptions, `@remark`, comments and key order stay as they are. It
+refuses a name that exists, is invalid, or would inject the same variables as
+another logical name: names are upper-cased and every run of characters
+other than letters `A`-`Z` and digits becomes one `_`, so `redis.dev_1`,
+`redis-dev.1` and `redis.dev__1` all give `REDIS_DEV_1_*`. A file in `env/`
+that cannot be checked (unreadable, not a regular file, or with a name that
+is not a valid file name, such as `bad name.ini`) refuses the rename.
+
+`--desc` never takes values: text containing a stored secret (the values
+`--list` would mask), a line shaped like `KEY = value`, or a line starting
+with a `@tag` is refused, and so is text with a control character (Tab
+excepted; also CR) or with nothing visible in it (white space or invisible
+characters such as U+200B only): only `''` removes a description.
+`[DEFAULT]` is not a node: use `--desc <file>` for the file doc.
+
+These commands read only regular files (a symbolic link is followed, as
+everywhere in the store; a FIFO, device or directory named `*.ini` is
+refused, never waited on; at most 16 MiB), and never write a file larger
+than that: a rename or a description that would make the file exceed
+16 MiB is refused (exit 1, `node-result-too-large`) before anything is
+backed up or written. They take the lock, refuse while
+an import file of the same file is waiting in `env/_import/`, check the
+result before writing, keep the
+previous file in `env/.backup/`, and end with one automatic backup once
+automatic backups are set up (`with-secrets --backup <dir>`). Until then
+they behave like `--import`: the change is made (exit 0), a warning says
+automatic backup is not set up, and only the local copy of the previous file
+in `env/.backup/` exists.
+
+The audit record of these commands is written without masking and without
+decrypting anything (it never asks for a passphrase). It holds fixed values
+from the code, the names of nodes confirmed to exist, counts and times; no
+argument that was not confirmed (see `names`), no stored value:
+
+- `op` and `cmd`: the command name (`--remove`, `--rename`, `--desc`), never
+  its arguments. `error`: the error category, a message ID from the code
+  (`3`: `changed-pending`; an error without an ID: `error`). Both are fixed
+  values, written as they are (not masked).
+- `names`: only nodes that exist before the run (`--desc <file>`: a file
+  that exists): the target file is read as the command reads it and parsed,
+  and only its section names are used (no value is decrypted); `[DEFAULT]`
+  never counts as a node. For `--rename` the new name only once the rename
+  succeeded. Every other name argument (missing node or file, invalid name,
+  `[DEFAULT]`, a file that cannot be read or is not a regular file, the new
+  name of a failed rename) is only counted in `unknownNames`. A run the
+  command refuses before it reads the file (wrong arguments, `[DEFAULT]`, an
+  invalid new name, a refused `--desc` text, a waiting import file) is
+  recorded without reading anything: its names are only counted. So is a
+  run that fails before it holds the lock or before the store is known to be
+  complete (busy lock, interrupted operation that cannot be completed).
+- Exception: a recorded node name is structural information, written as it
+  is, the same as `--list` shows it. It is not compared with the stored
+  values: if a node is named like a protected value (for example renamed to
+  it), that name appears in the record unmasked. Do not use secrets as node
+  names.
+- `exit`, `ms` and `ts`. No working directory (`cwd` is empty), no `--desc`
+  text, no stored value, no error text.
+
+Limits: a record is written once the command has reached the management
+part of the program; a run refused before that (bad arguments to the
+launcher, a store that is not writable) leaves none. `[audit] enabled =
+false` turns it off. If the log cannot be written the command still runs
+and a warning names only the kind of failure. A process killed by a signal
+writes no record.
+
 ### Single values, policy changes, key rotation
 
 ```sh
@@ -224,10 +303,12 @@ with-secrets --undo-restore            # put back the store the last restore mov
 - A bundle (`secrets-<kind>-<time>.wsbk`) holds every file and the data key,
   encrypted with AES-256-GCM under `scrypt(NFC(passphrase))`. The format is the
   same as VaneSecret's, in both directions.
-- Every `--import` makes an automatic backup. The first bundle in a directory
-  is the permanent *base*; the newest 19 *auto* bundles are kept; *manual*
-  bundles are never deleted. Damaged bundles and bundles made with another
-  passphrase are reported and never counted or deleted.
+- Once a backup passphrase is set, every `--import` (and every other change:
+  `--set`, `--remove`, `--rename`, `--desc`, ...) makes an automatic backup.
+  The first bundle in a directory is the permanent *base*; the newest 19
+  *auto* bundles are kept; *manual* bundles are never deleted. Damaged bundles
+  and bundles made with another passphrase are reported and never counted or
+  deleted.
 - Backup directory: `--backup <dir>` (remembered for automatic backups) >
   the remembered directory > `[backup] dir` > `$TMPDIR/with-secrets-backup`
   (a temporary directory is wiped on reboot: a warning tells you so).

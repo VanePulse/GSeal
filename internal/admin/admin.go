@@ -10,6 +10,9 @@
 //	--restore <bundle>             restore a bundle (new machine / disaster)
 //	--undo-restore                 put back the store as it was before the last restore
 //	--verify-backup <bundle>       check a bundle opens and every value decrypts
+//	--remove <file>.<node>         delete a node with its description
+//	--rename <file>.<node> <new>   rename a node (encrypted values re-encrypted)
+//	--desc <file>[.<node>] <text>  set or remove the @desc of a file or node
 //
 // Consistency (same as VaneSecret):
 //   - every command that changes or snapshots the store holds an exclusive
@@ -54,6 +57,7 @@ var Commands = map[string]bool{
 	"--init": true, "--new": true, "--export": true, "--import": true, "--backup": true,
 	"--restore": true, "--undo-restore": true, "--verify-backup": true,
 	"--apply-policy": true, "--set": true, "--rotate-datakey": true, "doctor": true, "--doctor": true,
+	"--remove": true, "--rename": true, "--desc": true,
 }
 
 // ReadOnly: commands that never change the store.
@@ -61,7 +65,8 @@ var ReadOnly = map[string]bool{"--verify-backup": true, "doctor": true, "--docto
 
 // locked: commands that take the lock up front (--backup and --restore take
 // it after the passphrase prompt; --verify-backup does not change the store).
-var locked = map[string]bool{"--init": true, "--new": true, "--export": true, "--import": true, "--undo-restore": true, "--rotate-datakey": true}
+var locked = map[string]bool{"--init": true, "--new": true, "--export": true, "--import": true, "--undo-restore": true, "--rotate-datakey": true,
+	"--remove": true, "--rename": true, "--desc": true}
 
 // Admin runs management commands on one store.
 type Admin struct {
@@ -76,6 +81,8 @@ type Admin struct {
 	Where string
 
 	lock *os.File
+	// nodeAudited: the run of a node command has been recorded.
+	nodeAudited bool
 }
 
 func (a *Admin) say(s string)  { fmt.Fprintln(a.Stdout, s) }
@@ -108,6 +115,21 @@ func stamp() string {
 // Run runs one management command and returns its exit code.
 func (a *Admin) Run(cmd string, args []string) (code int) {
 	defer a.releaseLock()
+	// A node command that fails before it starts (the lock is busy, an
+	// interrupted operation cannot be completed) is recorded here, with fixed
+	// fields only: no name (the store is not known to be complete), the name
+	// arguments only counted, nothing read or decrypted, so it returns at
+	// once. The command records every run that reaches it. Deferred after
+	// releaseLock, so it runs before the lock is released, as before.
+	var runErr error
+	if op := nodeOps[cmd]; op != "" {
+		started, ts, n := now(), isoNow(), nameArgs(op, args)
+		defer func() {
+			if !a.nodeAudited {
+				a.writeNodeAudit(op, ts, started, code, runErr, nil, n)
+			}
+		}()
+	}
 	err := func() error {
 		if cmd == "--init" || cmd == "--restore" {
 			var rest []string
@@ -166,6 +188,12 @@ func (a *Admin) Run(cmd string, args []string) (code int) {
 			code, err = a.cmdSet(args)
 		case "--rotate-datakey":
 			code, err = a.cmdRotate()
+		case "--remove":
+			code, err = a.cmdRemove(args)
+		case "--rename":
+			code, err = a.cmdRename(args)
+		case "--desc":
+			code, err = a.cmdDesc(args)
 		case "doctor", "--doctor":
 			code, err = a.cmdDoctor()
 		default:
@@ -173,6 +201,7 @@ func (a *Admin) Run(cmd string, args []string) (code int) {
 		}
 		return err
 	}()
+	runErr = err
 	if err == nil {
 		return code
 	}

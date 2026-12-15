@@ -63,3 +63,12 @@ func TestEncryptTag(t *testing.T) {
 		t.Errorf("ignored = %q", f.EncryptIgnored)
 	}
 }
+
+func TestTag(t *testing.T) {
+	for in, want := range map[string]string{"; @desc x": "desc", "# @remark": "remark", ";  @encrypt PSWD": "encrypt", "; plain": "", "KEY = v": ""} {
+		got, ok := Tag(in)
+		if got != want || ok != (want != "") {
+			t.Errorf("Tag(%q) = %q, %v", in, got, ok)
+		}
+	}
+}

@@ -308,8 +308,32 @@ func All(s string, patterns, plain []string) string {
 // is left next to the mask of an encrypted value. Doc text is masked in one
 // piece, so this is deterministic.
 func Words(s string, patterns, forced []string) string {
-	if len(patterns) == 0 && len(forced) == 0 {
+	merged := wordSpans(s, patterns, forced)
+	if len(merged) == 0 {
 		return s
+	}
+	var b strings.Builder
+	pos := 0
+	for _, m := range merged {
+		b.WriteString(s[pos:m.s])
+		b.WriteString(Mask)
+		pos = m.e
+	}
+	b.WriteString(s[pos:])
+	return b.String()
+}
+
+// WordsMatch reports whether Words would mask anything in s: a secret found
+// by the same rules, also when the masked text happens to read the same
+// (a secret that is itself "***").
+func WordsMatch(s string, patterns, forced []string) bool {
+	return len(wordSpans(s, patterns, forced)) > 0
+}
+
+// wordSpans returns the merged regions of s that Words masks.
+func wordSpans(s string, patterns, forced []string) []span {
+	if len(patterns) == 0 && len(forced) == 0 {
+		return nil
 	}
 	isForced := map[string]bool{}
 	for _, f := range forced {
@@ -361,17 +385,8 @@ func Words(s string, patterns, forced []string) string {
 	}
 	all := append(tokens, forcedSpans...)
 	if len(all) == 0 {
-		return s
+		return nil
 	}
 	byStart(all)
-	merged := merge(all)
-	var b strings.Builder
-	pos := 0
-	for _, m := range merged {
-		b.WriteString(s[pos:m.s])
-		b.WriteString(Mask)
-		pos = m.e
-	}
-	b.WriteString(s[pos:])
-	return b.String()
+	return merge(all)
 }

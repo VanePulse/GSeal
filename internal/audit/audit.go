@@ -1,7 +1,10 @@
-// Package audit appends one JSON line per injection call to logs/audit.log.
+// Package audit appends one JSON line per injection call, and per run of a
+// node management command (--remove, --rename, --desc), to logs/audit.log.
 //
-// Every string in a record is masked (same rules as the output) before JSON
-// escaping, so values containing " or \ still match. The log is opened with
+// Every string in an injection record is masked (same rules as the output)
+// before JSON escaping, so values containing " or \ still match. A record of
+// a node command holds fixed identifiers and existing node names only (see
+// Record) and is written with no patterns. The log is opened with
 // O_NOFOLLOW, refused when not owned by the current user, and forced to 0600
 // before writing, also when it already existed with wider permissions.
 package audit
@@ -20,10 +23,19 @@ import (
 // Record is one audit line. Cmd is nil when the command could not be masked
 // (the call failed before the secrets were known); CmdChars then holds its
 // length.
+//
+// Op is set for a management command (its name, e.g. "--rename"); Shell is
+// empty then and left out. Such a record is written without masking
+// patterns: Op and Error are fixed identifiers from the code (command name,
+// message ID), Cmd is Op alone, Names are names of nodes confirmed to exist
+// (written as they are, also one that equals a protected value: a
+// documented exception), Cwd is empty. Never doc text, a stored value, an
+// unconfirmed argument or an error text.
 type Record struct {
 	TS           string   `json:"ts"`
+	Op           string   `json:"op,omitempty"`
 	Names        []string `json:"names"`
-	Shell        string   `json:"shell"`
+	Shell        string   `json:"shell,omitempty"`
 	Cmd          *string  `json:"cmd"`
 	Cwd          string   `json:"cwd"`
 	Exit         int      `json:"exit"`
