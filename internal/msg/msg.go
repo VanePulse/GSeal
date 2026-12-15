@@ -101,6 +101,7 @@ var table = map[ID]string{
 		"       with-secrets --init | --new <file> | --export <file> | --import <file>\n" +
 		"       with-secrets --backup [<dir>] [--new-password] | --restore <bundle> | --undo-restore | --verify-backup <bundle>\n" +
 		"       with-secrets --set <file>.<node> <KEY> [--create] | --apply-policy [--dry-run] [--allow-decrypt]\n" +
+		"       with-secrets --remove <file>.<node> | --rename <file>.<node> <new node> | --desc <file>[.<node>] '<text>'\n" +
 		"       with-secrets --rotate-datakey | doctor | --init [--backend passphrase] | --version",
 	BadLogicalName:   "logical name must be <facility>.<section>: %s",
 	UnknownName:      "unknown logical name: %s",

@@ -32,8 +32,18 @@ covers.
 - **Credentials pasted into chats, logs and terminals by accident.** Output of
   the child process (stdout and stderr) is streamed through a redactor that
   replaces every secret value, also URL-encoded and base64, with `***`. The
-  audit log records names and exit codes, never values. `--list` and
-  `doctor` never print values.
+  audit log records names and exit codes, never stored values. The records
+  of the node management commands (`--remove`, `--rename`, `--desc`) are
+  written without masking: `op`, `cmd` and `error` are fixed values from the
+  code (command name, message ID); `names` holds only nodes confirmed to
+  exist (the file is read and parsed, only its section names are used,
+  nothing is decrypted; `[DEFAULT]` is not a node); an argument that was not
+  confirmed is only counted; there is no working directory and no error
+  text. **Exception:** a confirmed node name is structural information,
+  written as it is and the same as `--list` shows it. It is not checked
+  against the stored values, so a node named like a protected value (also
+  after `--rename` to it) appears in the record in clear. Do not use
+  secrets as node names. `--list` and `doctor` never print values.
 - **Half-finished changes.** Management commands hold a lock, write files
   atomically and journal multi-file changes, so a crash leaves either the old
   or the new state (see README, "Consistency").

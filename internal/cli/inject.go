@@ -14,22 +14,20 @@ import (
 	"github.com/VanePulse/GSeal/internal/audit"
 	"github.com/VanePulse/GSeal/internal/msg"
 	"github.com/VanePulse/GSeal/internal/redact"
+	"github.com/VanePulse/GSeal/internal/store"
 )
 
 var (
-	envName      = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
-	logicalName  = regexp.MustCompile(`^([\w-]+)\.([\w-]+)$`)
-	nonAlnumRuns = regexp.MustCompile(`[^A-Z0-9]+`)
+	envName     = store.EnvName
+	logicalName = regexp.MustCompile(`^([\w-]+)\.([\w-]+)$`)
 )
 
 // envPrefix: every injected variable is prefixed with its logical name, so
 // several names combine:  pay-db.dev01 + HOST → PAY_DB_DEV01_HOST.
-func envPrefix(name string) string {
-	return nonAlnumRuns.ReplaceAllString(strings.ToUpper(name), "_") + "_"
-}
+func envPrefix(name string) string { return store.EnvPrefix(name) }
 
 // varName: variable names are fully upper case, whatever the key's case.
-func varName(prefix, key string) string { return prefix + strings.ToUpper(key) }
+func varName(prefix, key string) string { return store.VarName(prefix, key) }
 
 // errorKind is the audit category of a failure (never the message itself,
 // which may echo raw input).

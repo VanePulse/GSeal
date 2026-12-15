@@ -36,6 +36,27 @@ const Version = 1
 // NameRe is a legal facility or section name.
 var NameRe = regexp.MustCompile(`^[\w-]+$`)
 
+var (
+	// EnvName is a valid environment variable name.
+	EnvName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+	// ReservedEnv matches the launcher's own variables: never passed to the
+	// child, never produced by injection.
+	ReservedEnv  = regexp.MustCompile(`^(WITH_SECRETS_|GSEAL_)`)
+	nonAlnumRuns = regexp.MustCompile(`[^A-Z0-9]+`)
+)
+
+// EnvPrefix is the variable prefix of a logical name: upper-cased, every run
+// of other characters replaced by one underscore, so several names combine:
+// pay-db.dev01 + HOST -> PAY_DB_DEV01_HOST. Different logical names can share
+// a prefix (redis.dev_1 and redis-dev.1).
+func EnvPrefix(name string) string {
+	return nonAlnumRuns.ReplaceAllString(strings.ToUpper(name), "_") + "_"
+}
+
+// VarName is the injected variable of key: fully upper case, whatever the
+// key's case.
+func VarName(prefix, key string) string { return prefix + strings.ToUpper(key) }
+
 // Store is an opened store.
 type Store struct {
 	Root    string
