@@ -1,7 +1,7 @@
 // Package cli implements the with-secrets command line.
 //
 //	with-secrets [--store <dir>] <facility.section> [more...] -- <command...>
-//	with-secrets [--store <dir>] --list [<facility>[.<section>]]
+//	with-secrets [--store <dir>] --list [<facility>[.<section>] | '<pattern>']
 //	with-secrets [--store <dir>] --where
 //	with-secrets [--store <dir>] --policy [<facility>]
 //	with-secrets --init | --new | --export | --import | --backup | --restore | --undo-restore | --verify-backup

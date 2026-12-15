@@ -112,6 +112,14 @@ func Test_e2e_Store(t *testing.T) {
 	c.ok("e2e_L090", e.sh("redis.dev", "printf %s ${#REDIS_DEV_PSWD}") == fmt.Sprint(len("devPass-5678")), "decrypted value has the right length")
 	r = e.run("--list", "redis.uat")
 	c.ok("e2e_L092", r.status == 0 && regexp.MustCompile(`REDIS_UAT_PSWD\s+密码`).MatchString(r.stdout), "--list works on encrypted store", r)
+	r = e.run("--list", "redis.*")
+	c.ok("e2e_W1", r.status == 0 && regexp.MustCompile(`(?m)^redis\.uat\s+Redis：UAT$`).MatchString(r.stdout) &&
+		regexp.MustCompile(`(?m)^redis\.dev\s+Redis：dev$`).MatchString(r.stdout), "--list pattern on encrypted store: matching names with first desc line", r)
+	c.ok("e2e_W2", !strings.Contains(r.stdout, "REDIS_UAT_") && len(lk(r.stdout+r.stderr)) == 0, "--list pattern shows no variables and leaks no values", r)
+	r = e.run("--list", "*.u?t")
+	c.ok("e2e_W3", r.status == 0 && strings.Contains(r.stdout, "redis.uat") && !strings.Contains(r.stdout, "redis.dev"), "--list pattern: * spans the file part, ? matches one character", r)
+	r = e.run("--list", "nope.*")
+	c.ok("e2e_W4", r.status == 2 && r.stdout == "" && has(r.stderr, msg.ListNoMatch) && strings.Contains(r.stderr, "redis.uat"), "--list pattern without match: error naming the available names, exit 2", r)
 
 	// --- edit: update, add, delete, omit, new section, unchanged
 	e.run("--export", "redis")

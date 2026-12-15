@@ -27,7 +27,7 @@ From a release archive (`gseal-<version>-<os>-<arch>.tar.gz`, checked against
 `SHA256SUMS`):
 
 ```sh
-tar xzf gseal-0.3.0-linux-amd64.tar.gz && cd gseal-0.3.0-linux-amd64
+tar xzf gseal-0.3.1-linux-amd64.tar.gz && cd gseal-0.3.1-linux-amd64
 ./install.sh                          # /usr/local as root, else ~/.local
 ./install.sh --prefix ~/.local --store /srv/secrets
 ```
@@ -112,7 +112,19 @@ PSWD = ...
 with-secrets --list              # files
 with-secrets --list redis        # nodes of a file
 with-secrets --list redis.dev    # variables of a node, with key meanings
+with-secrets --list 'ssh.office*'   # logical names matching a pattern
 ```
+
+A `--list` argument containing `*` or `?` is a pattern (Go `path.Match`
+syntax) matched against whole logical names `<file>.<node>`: matching names
+are listed one per line with the first line of their description, as the
+nodes of a file are; no variables or values. `*` matches any run of
+characters and `?` one character, both including `.`, so `*` may span the
+file and node parts (`*uat` matches `redis.uat` and `ssh.dev_uat`). Examples:
+`'ssh.office*'`, `'*.dayend_*'`, `'ssh.*uat*'`. Quote the pattern with single
+quotes, or the shell expands it against the current directory first. When
+nothing matches, the error lists the available names and the exit code is 2,
+as for an unknown name. An argument without `*` or `?` behaves as before.
 
 Commented-out assignments (`; PSWD = old`) are never shown. Secrets pasted into
 doc text are masked as whole tokens.

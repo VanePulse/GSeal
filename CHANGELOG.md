@@ -2,6 +2,15 @@
 
 All notable changes are listed here. Versions follow semantic versioning.
 
+## 0.3.1 (2026-12-15)
+
+- `--list '<pattern>'`: an argument containing `*` or `?` lists the logical
+  names (`<file>.<node>`) it matches, with the first line of their
+  description (no variables or values), e.g. `--list 'ssh.office*'`,
+  `--list '*.dayend_*'`. `*` and `?` also match `.`. No match is an error
+  listing the available names, exit code 2. Arguments without `*` or `?` are
+  unchanged.
+
 ## 0.3.0 (2026-12-15)
 
 - `--remove <file>.<node>` deletes a node with its description.
