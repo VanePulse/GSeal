@@ -13,6 +13,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/VanePulse/GSeal/internal/msg"
 )
 
 type m1Fixture struct {
@@ -322,6 +324,28 @@ func TestM1List(t *testing.T) {
 	c.ok("m1_L229", r.status == 0 && strings.Contains(r.stdout, "节点 *** 说明") && !strings.Contains(r.stdout, "sample-default"),
 		"--list node: overridden [DEFAULT] secret masked", r)
 	c.ok("m1_L230", !strings.Contains(f.run("--list").stdout, "sample-default"), "--list top level: overridden [DEFAULT] secret masked")
+}
+
+// --list with a wildcard pattern: matching logical names, one line each.
+func TestM1ListPattern(t *testing.T) {
+	f := newM1(t)
+	c := checker{t}
+	r := f.run("--list", "deploy.*")
+	c.ok("W.1", r.status == 0 && regexp.MustCompile(`(?m)^deploy\.prod\s+生产节点`).MatchString(r.stdout) &&
+		regexp.MustCompile(`(?m)^deploy\.uat\s+UAT 节点$`).MatchString(r.stdout) && !strings.Contains(r.stdout, "redis"),
+		"--list pattern: matching names with first desc line", r)
+	c.ok("W.2", strings.Contains(r.stdout, "token *** 与 mx-alpha") && len(leaks(strings.ReplaceAll(r.stdout, "mx-alpha", ""), m1Secrets)) == 0 &&
+		!regexp.MustCompile(`DEPLOY_|oldPass|Deploy 代码托管`).MatchString(r.stdout), "--list pattern: desc masked, no variables, values or file doc", r)
+	r = f.run("--list", "*.n")
+	c.ok("W.3", r.status == 0 && strings.Contains(r.stdout, "case.n") && strings.Contains(r.stdout, "short.n") && !strings.Contains(r.stdout, "deploy"),
+		"--list pattern: * spans the file part", r)
+	r = f.run("--list", "deploy.?at")
+	c.ok("W.4", r.status == 0 && strings.Contains(r.stdout, "deploy.uat") && !strings.Contains(r.stdout, "deploy.prod"), "--list pattern: ? matches one character", r)
+	r = f.run("--list", "deploy.zz*")
+	c.ok("W.5", r.status == 2 && r.stdout == "" && has(r.stderr, msg.ListNoMatch) && strings.Contains(r.stderr, "deploy.prod"),
+		"--list pattern without match: error naming the available names, exit 2", r)
+	r = f.run("--list", "deploy.zz")
+	c.ok("W.6", r.status == 2 && has(r.stderr, msg.UnknownName), "--list without wildcard: unchanged unknown-name error", r)
 }
 
 // R1 (replaces m1:235, m1:239): the executable is called directly and through

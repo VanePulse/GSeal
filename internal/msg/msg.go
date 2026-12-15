@@ -74,6 +74,7 @@ const (
 	ListFileHint   ID = "list-file-hint"
 	ListNodes      ID = "list-nodes"
 	ListNodeHint   ID = "list-node-hint"
+	ListNoMatch    ID = "list-no-match"
 	ListVars       ID = "list-vars"
 	ListHidden     ID = "list-hidden"
 	ListHiddenNote ID = "list-hidden-note"
@@ -96,7 +97,7 @@ const (
 
 var table = map[ID]string{
 	Usage: "usage: with-secrets [--store <dir>] <facility.section> [...] -- <command...>\n" +
-		"       with-secrets [--store <dir>] --list [<file>[.<node>]]\n" +
+		"       with-secrets [--store <dir>] --list [<file>[.<node>] | '<pattern>']\n" +
 		"       with-secrets [--store <dir>] --where | --policy [<file>]\n" +
 		"       with-secrets --init | --new <file> | --export <file> | --import <file>\n" +
 		"       with-secrets --backup [<dir>] [--new-password] | --restore <bundle> | --undo-restore | --verify-backup <bundle>\n" +
@@ -155,6 +156,7 @@ var table = map[ID]string{
 	ListFileHint:   "Nodes of a file: with-secrets --list <file>",
 	ListNodes:      "Nodes:",
 	ListNodeHint:   "Node details: with-secrets --list %s.<node>",
+	ListNoMatch:    "no logical name matches: %s",
 	ListVars:       "Variables:",
 	ListHidden:     "(description hidden)",
 	ListHiddenNote: "Note: the store cannot be fully decrypted, so descriptions may contain secrets that cannot be reliably masked; all are hidden. Reason: %s",

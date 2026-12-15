@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"path"
 	"sort"
 	"strings"
 
@@ -88,6 +89,9 @@ func table(pairs [][2]string, indent string) []string {
 //	--list                 files (facilities), one line each
 //	--list <facility>      file doc + its nodes, one line each
 //	--list <facility.node> node doc + injected variables with key meanings
+//
+// A target containing * or ? is a pattern instead: every logical name
+// (facility.node) it matches, one line each, as the nodes of a file are shown.
 func (a *app) listView(target string) ([]string, error) {
 	all := map[string]*ini.File{}
 	var order []string
@@ -150,6 +154,28 @@ func (a *app) listView(target string) ([]string, error) {
 		out := append(table(pairs, ""), "", msg.Text(msg.ListFileHint))
 		return append(out, notice...), nil
 	}
+	if isPattern(target) {
+		var names []string
+		descs := map[string][]string{}
+		for _, fac := range order {
+			f := all[fac]
+			for _, s := range f.Merged.Names() {
+				names = append(names, fac+"."+s)
+				descs[fac+"."+s] = f.SecDesc[s]
+			}
+		}
+		matched := matchNames(target, names)
+		if len(matched) == 0 {
+			e := msg.Errorf(msg.ListNoMatch, target)
+			e.Text = available(e.Text, names)
+			return nil, e
+		}
+		var pairs [][2]string
+		for _, n := range matched {
+			pairs = append(pairs, [2]string{n, first(descs[n])})
+		}
+		return append(table(pairs, ""), notice...), nil
+	}
 	dot := strings.IndexByte(target, '.')
 	fac := target
 	if dot >= 0 {
@@ -192,6 +218,25 @@ func (a *app) listView(target string) ([]string, error) {
 	out = append(out, "", msg.Text(msg.ListVars))
 	out = append(out, table(pairs, "  ")...)
 	return append(out, notice...), nil
+}
+
+// isPattern reports whether a --list target is a wildcard pattern.
+func isPattern(target string) bool {
+	return strings.ContainsAny(target, "*?")
+}
+
+// matchNames returns the names matched by pattern (path.Match syntax), in the
+// given order. * and ? also match '.', so * may span the file/node boundary;
+// only '/' is never matched by them (no name in use contains it). A malformed
+// pattern matches nothing.
+func matchNames(pattern string, names []string) []string {
+	var out []string
+	for _, n := range names {
+		if ok, err := path.Match(pattern, n); err == nil && ok {
+			out = append(out, n)
+		}
+	}
+	return out
 }
 
 // effectiveSpec returns the encryption spec for a file and where it came from.
